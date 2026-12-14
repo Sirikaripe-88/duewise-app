@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules (DueWise)
+
+- Frontend only for now: no database, sign-in or payment processing. Data lives in `src/lib/sample-data.ts` and in memory via `PaymentsProvider`. Why: the user asked to hold the backend for a later step.
+- Money and date maths (totals, monthly equivalents, due labels, currency formatting) live in `src/lib/payments.ts`, tested in `src/test/payments.test.ts`; components never recompute them. Why: one source of truth for the numbers.
+- "Today" comes from `DEMO_TODAY` in `src/lib/payments.ts`, not `new Date()`. Why: keeps server and browser renders identical while data is sample-only; replace when real data arrives.
+- Components: `src/components/layout` (shell, sidebar, page/section wrappers), `src/components/payments` (shared payment UI, add-payment dialog, provider), `src/components/dashboard` (dashboard-only sections). Subscriptions, Bills and Instalments pages all render `CategoryPage`. Why: keep pages thin and reuse rows and cards.
+- Colours come from tokens in `src/styles.css` (purple primary, success/warning/info with `-soft` pairs); no hard-coded colour classes.

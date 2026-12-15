@@ -17,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   CATEGORIES,
   CATEGORY_LABEL,
-  DEMO_TODAY,
   FREQUENCIES,
   FREQUENCY_LABEL,
   formatCurrency,
@@ -25,17 +24,20 @@ import {
   type PaymentCategory,
 } from "@/lib/payments";
 
-import { usePayments } from "./payments-provider";
+import { usePayments, type NewPayment } from "./payments-provider";
 
 /** Wrap any button with this to open the "add a payment" form. */
 export function AddPaymentDialog({ children }: { children: ReactNode }) {
-  const { addPayment } = usePayments();
+  const { addPayment, today, mode } = usePayments();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [category, setCategory] = useState<PaymentCategory>("subscription");
   const [frequency, setFrequency] = useState<Frequency>("monthly");
+  const [paidCount, setPaidCount] = useState("0");
+  const [totalCount, setTotalCount] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function reset() {
@@ -44,10 +46,12 @@ export function AddPaymentDialog({ children }: { children: ReactNode }) {
     setDueDate("");
     setCategory("subscription");
     setFrequency("monthly");
+    setPaidCount("0");
+    setTotalCount("");
     setError(null);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = name.trim();
     const value = Number(amount);
@@ -55,8 +59,30 @@ export function AddPaymentDialog({ children }: { children: ReactNode }) {
     if (!Number.isFinite(value) || value <= 0) return setError("Enter an amount greater than zero.");
     if (!dueDate) return setError("Choose the date it is due.");
 
-    addPayment({ name: trimmed, amount: value, dueDate, category, frequency });
-    toast.success(`${trimmed} added`, { description: `${formatCurrency(value)} · ${FREQUENCY_LABEL[frequency]}` });
+    const payment: NewPayment = { name: trimmed, amount: value, dueDate, category, frequency };
+    if (category === "instalment") {
+      const paid = Number(paidCount);
+      const total = Number(totalCount);
+      if (!Number.isInteger(total) || total <= 0) return setError("Enter how many instalments there are in total.");
+      if (!Number.isInteger(paid) || paid < 0 || paid > total) {
+        return setError("Instalments paid must be between 0 and the total.");
+      }
+      payment.instalment = { paid, total };
+    }
+
+    setError(null);
+    setSaving(true);
+    try {
+      await addPayment(payment);
+    } catch (cause) {
+      console.error("Could not save the payment", cause);
+      setError("We couldn't save this payment. Nothing was added — please try again.");
+      return;
+    } finally {
+      setSaving(false);
+    }
+    const summary = `${formatCurrency(value)} · ${FREQUENCY_LABEL[frequency]}`;
+    toast.success(`${trimmed} added`, { description: mode === "demo" ? `${summary} · Demo only, not saved` : summary });
     reset();
     setOpen(false);
   }
@@ -87,7 +113,7 @@ export function AddPaymentDialog({ children }: { children: ReactNode }) {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="payment-due">Due date</Label>
-              <Input id="payment-due" type="date" min={DEMO_TODAY} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <Input id="payment-due" type="date" min={today} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -114,10 +140,22 @@ export function AddPaymentDialog({ children }: { children: ReactNode }) {
               </Select>
             </div>
           </div>
+          {category === "instalment" ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="payment-instalments-paid">Instalments paid</Label>
+                <Input id="payment-instalments-paid" type="number" inputMode="numeric" min="0" step="1" value={paidCount} onChange={(e) => setPaidCount(e.target.value)} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="payment-instalments-total">Total instalments</Label>
+                <Input id="payment-instalments-total" type="number" inputMode="numeric" min="1" step="1" value={totalCount} placeholder="12" onChange={(e) => setTotalCount(e.target.value)} />
+              </div>
+            </div>
+          ) : null}
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit">Save payment</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save payment"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

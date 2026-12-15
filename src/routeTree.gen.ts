@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BillsRouteImport } from './routes/bills'
 import { Route as InstalmentsRouteImport } from './routes/instalments'
+import { Route as SignInErrorRouteImport } from './routes/sign-in-error'
 import { Route as SubscriptionsRouteImport } from './routes/subscriptions'
 import { Route as UpcomingRouteImport } from './routes/upcoming'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,6 +32,11 @@ const InstalmentsRoute = InstalmentsRouteImport.update({
   path: '/instalments',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInErrorRoute = SignInErrorRouteImport.update({
+  id: '/sign-in-error',
+  path: '/sign-in-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubscriptionsRoute = SubscriptionsRouteImport.update({
   id: '/subscriptions',
   path: '/subscriptions',
@@ -40,49 +47,78 @@ const UpcomingRoute = UpcomingRouteImport.update({
   path: '/upcoming',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/bills': typeof BillsRoute
   '/instalments': typeof InstalmentsRoute
+  '/sign-in-error': typeof SignInErrorRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/upcoming': typeof UpcomingRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bills': typeof BillsRoute
   '/instalments': typeof InstalmentsRoute
+  '/sign-in-error': typeof SignInErrorRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/upcoming': typeof UpcomingRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/bills': typeof BillsRoute
   '/instalments': typeof InstalmentsRoute
+  '/sign-in-error': typeof SignInErrorRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/upcoming': typeof UpcomingRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/bills' | '/instalments' | '/subscriptions' | '/upcoming'
+  fullPaths:
+    | '/'
+    | '/bills'
+    | '/instalments'
+    | '/sign-in-error'
+    | '/subscriptions'
+    | '/upcoming'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/bills' | '/instalments' | '/subscriptions' | '/upcoming'
+  to:
+    | '/'
+    | '/bills'
+    | '/instalments'
+    | '/sign-in-error'
+    | '/subscriptions'
+    | '/upcoming'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
     | '/bills'
     | '/instalments'
+    | '/sign-in-error'
     | '/subscriptions'
     | '/upcoming'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BillsRoute: typeof BillsRoute
   InstalmentsRoute: typeof InstalmentsRoute
+  SignInErrorRoute: typeof SignInErrorRoute
   SubscriptionsRoute: typeof SubscriptionsRoute
   UpcomingRoute: typeof UpcomingRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -108,6 +144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InstalmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in-error': {
+      id: '/sign-in-error'
+      path: '/sign-in-error'
+      fullPath: '/sign-in-error'
+      preLoaderRoute: typeof SignInErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/subscriptions': {
       id: '/subscriptions'
       path: '/subscriptions'
@@ -122,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UpcomingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -129,8 +179,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BillsRoute: BillsRoute,
   InstalmentsRoute: InstalmentsRoute,
+  SignInErrorRoute: SignInErrorRoute,
   SubscriptionsRoute: SubscriptionsRoute,
   UpcomingRoute: UpcomingRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

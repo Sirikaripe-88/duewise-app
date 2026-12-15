@@ -24,14 +24,14 @@ interface CategoryPageProps {
 
 /** Shared page for Subscriptions, Bills and Instalments. */
 export function CategoryPage({ category, title, description, countLabel }: CategoryPageProps) {
-  const { payments } = usePayments();
+  const { payments, today } = usePayments();
   const items = sortByDueDate(payments.filter((payment) => payment.category === category));
   const next = items[0];
 
   const summary = [
     { label: countLabel, value: String(items.length) },
     { label: "Monthly cost", value: formatCurrency(monthlyCommitment(items)) },
-    { label: "Next due", value: next ? next.name : "Nothing due", hint: next ? dueLabel(next.dueDate) : undefined },
+    { label: "Next due", value: next ? next.name : "Nothing due", hint: next ? dueLabel(next.dueDate, today) : undefined },
   ];
 
   return (

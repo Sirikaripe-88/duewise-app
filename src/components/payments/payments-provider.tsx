@@ -1,33 +1,111 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { Activity, Payment } from "@/lib/payments";
+import { lovable } from "@/integrations/lovable-client";
+import { NO_PROVIDER_LABEL, type NewPayment } from "@/lib/payment-rows";
+import { DEMO_TODAY, type Activity, type Payment } from "@/lib/payments";
+import { fetchActivity, fetchPayments, insertPayment } from "@/lib/payments-data";
 import { SAMPLE_ACTIVITY, SAMPLE_PAYMENTS } from "@/lib/sample-data";
 
-export type NewPayment = Omit<Payment, "id" | "provider" | "autopay">;
+export type { NewPayment };
 
 interface PaymentsContextValue {
+  /** "demo": signed out, sample data kept in memory. "account": the signed-in user's saved data. */
+  mode: "demo" | "account";
+  status: "loading" | "error" | "ready";
+  errorMessage: string | null;
+  retry: () => void;
+  /** yyyy-MM-dd. The fixed demo day when signed out, the real date when signed in. */
+  today: string;
   payments: Payment[];
   activity: Activity[];
-  addPayment: (payment: NewPayment) => void;
+  /** Rejects when the payment could not be saved. */
+  addPayment: (payment: NewPayment) => Promise<void>;
 }
 
 const PaymentsContext = createContext<PaymentsContextValue | null>(null);
 
-// Holds the demo data in memory for this visit; nothing is saved yet.
+const NO_PAYMENTS: Payment[] = [];
+const NO_ACTIVITY: Activity[] = [];
+
+const paymentsKey = (userId: string) => ["payments", userId] as const;
+const activityKey = (userId: string) => ["payment-activity", userId] as const;
+
+/**
+ * Signed out: demo data held in memory for this visit, never saved.
+ * Signed in: only that user's rows from the database, never the sample data.
+ */
 export function PaymentsProvider({ children }: { children: ReactNode }) {
-  const [payments, setPayments] = useState<Payment[]>(SAMPLE_PAYMENTS);
+  const { data: session } = lovable.auth.useSession();
+  const userId = session?.user.id ?? null;
+  const queryClient = useQueryClient();
 
-  const addPayment = useCallback((payment: NewPayment) => {
-    setPayments((current) => [
-      ...current,
-      { ...payment, id: `new-${current.length + 1}`, provider: "Added manually", autopay: false },
-    ]);
-  }, []);
+  const [demoPayments, setDemoPayments] = useState<Payment[]>(SAMPLE_PAYMENTS);
+  // The real date is only known in the browser, so it is read after the first render.
+  const [realToday, setRealToday] = useState<string | null>(null);
+  useEffect(() => setRealToday(format(new Date(), "yyyy-MM-dd")), []);
 
-  const value = useMemo(
-    () => ({ payments, activity: SAMPLE_ACTIVITY, addPayment }),
-    [payments, addPayment],
+  const paymentsQuery = useQuery({
+    queryKey: paymentsKey(userId ?? "signed-out"),
+    queryFn: () => fetchPayments(userId ?? ""),
+    enabled: userId !== null,
+  });
+  const activityQuery = useQuery({
+    queryKey: activityKey(userId ?? "signed-out"),
+    queryFn: () => fetchActivity(userId ?? ""),
+    enabled: userId !== null,
+  });
+
+  const addPayment = useCallback(
+    async (payment: NewPayment) => {
+      if (userId === null) {
+        setDemoPayments((current) => [
+          ...current,
+          { ...payment, id: `demo-${current.length + 1}`, provider: NO_PROVIDER_LABEL, autopay: false },
+        ]);
+        return;
+      }
+      const saved = await insertPayment(payment, userId);
+      queryClient.setQueryData<Payment[]>(paymentsKey(userId), (current) => [...(current ?? []), saved]);
+      void queryClient.invalidateQueries({ queryKey: paymentsKey(userId) });
+    },
+    [userId, queryClient],
   );
+
+  const { refetch: refetchPayments } = paymentsQuery;
+  const { refetch: refetchActivity } = activityQuery;
+  const retry = useCallback(() => {
+    void refetchPayments();
+    void refetchActivity();
+  }, [refetchPayments, refetchActivity]);
+
+  const value = useMemo<PaymentsContextValue>(() => {
+    if (userId === null) {
+      return {
+        mode: "demo",
+        status: "ready",
+        errorMessage: null,
+        retry,
+        today: DEMO_TODAY,
+        payments: demoPayments,
+        activity: SAMPLE_ACTIVITY,
+        addPayment,
+      };
+    }
+    const failure = paymentsQuery.error ?? activityQuery.error;
+    const loaded = paymentsQuery.data !== undefined && activityQuery.data !== undefined && realToday !== null;
+    return {
+      mode: "account",
+      status: loaded ? "ready" : failure ? "error" : "loading",
+      errorMessage: failure ? failure.message : null,
+      retry,
+      today: realToday ?? DEMO_TODAY,
+      payments: paymentsQuery.data ?? NO_PAYMENTS,
+      activity: activityQuery.data ?? NO_ACTIVITY,
+      addPayment,
+    };
+  }, [userId, demoPayments, realToday, paymentsQuery.data, paymentsQuery.error, activityQuery.data, activityQuery.error, addPayment, retry]);
 
   return <PaymentsContext.Provider value={value}>{children}</PaymentsContext.Provider>;
 }

@@ -11,9 +11,11 @@ import {
 import { cn } from "@/lib/utils";
 
 import { PaymentAvatar } from "./payment-avatar";
+import { usePayments } from "./payments-provider";
 
 export function PaymentRow({ payment, showCategory = false }: { payment: Payment; showCategory?: boolean }) {
-  const days = daysUntil(payment.dueDate);
+  const { today } = usePayments();
+  const days = daysUntil(payment.dueDate, today);
   const urgent = days <= 3;
   const details = [
     showCategory ? CATEGORY_LABEL[payment.category] : payment.provider,
@@ -50,7 +52,7 @@ export function PaymentRow({ payment, showCategory = false }: { payment: Payment
               urgent ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground",
             )}
           >
-            {dueLabel(payment.dueDate)}
+            {dueLabel(payment.dueDate, today)}
           </span>
         </p>
       </div>

@@ -29,7 +29,7 @@ const GROUPS = [
 ] as const;
 
 function UpcomingPage() {
-  const { payments } = usePayments();
+  const { payments, today } = usePayments();
   const sorted = sortByDueDate(payments);
 
   return (
@@ -37,7 +37,7 @@ function UpcomingPage() {
       <PageHeader title="Upcoming Payments" description={description} />
       {GROUPS.map((group) => {
         const items = sorted.filter((payment) => {
-          const days = daysUntil(payment.dueDate);
+          const days = daysUntil(payment.dueDate, today);
           return days >= group.from && days <= group.to;
         });
         return (

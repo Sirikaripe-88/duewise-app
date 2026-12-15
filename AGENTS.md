@@ -31,8 +31,11 @@ use the editor.
 
 ## Project rules (DueWise)
 
-- Frontend only for now: no database, sign-in or payment processing. Data lives in `src/lib/sample-data.ts` and in memory via `PaymentsProvider`. Why: the user asked to hold the backend for a later step.
+- Sign-in is Lovable Auth (`lovable.auth`, hosted pages); never `supabase.auth`. The session is loaded in the root route and passed to `AuthSessionProvider`; sign-in, sign-up, sign-out and account calls live in `src/components/layout/auth-actions.ts`. Why: one place for auth wiring.
+- `PaymentsProvider` has two modes. Signed out: demo data from `src/lib/sample-data.ts`, in memory, labelled demo-only. Signed in: only that user's rows from the Cloud database via `src/lib/payments-data.ts`; never fall back to sample data, and never write sample rows to the database. Loading and load errors are shown by `PaymentsGate`. Why: real users must only ever see their own saved data.
+- Database rows are mapped to the `Payment`/`Activity` shapes only in `src/lib/payment-rows.ts`, tested in `src/test/payment-rows.test.ts`. Why: components stay unaware of column names.
+- No payment processing.
 - Money and date maths (totals, monthly equivalents, due labels, currency formatting) live in `src/lib/payments.ts`, tested in `src/test/payments.test.ts`; components never recompute them. Why: one source of truth for the numbers.
-- "Today" comes from `DEMO_TODAY` in `src/lib/payments.ts`, not `new Date()`. Why: keeps server and browser renders identical while data is sample-only; replace when real data arrives.
+- "Today" comes from `usePayments().today` and is passed to the date helpers: the fixed `DEMO_TODAY` in demo mode, the browser's real date when signed in (set after mount). Never call `new Date()` during render. Why: keeps server and browser renders identical.
 - Components: `src/components/layout` (shell, sidebar, page/section wrappers), `src/components/payments` (shared payment UI, add-payment dialog, provider), `src/components/dashboard` (dashboard-only sections). Subscriptions, Bills and Instalments pages all render `CategoryPage`. Why: keep pages thin and reuse rows and cards.
 - Colours come from tokens in `src/styles.css` (purple primary, success/warning/info with `-soft` pairs); no hard-coded colour classes.

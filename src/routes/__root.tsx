@@ -1,3 +1,4 @@
+import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -13,10 +14,13 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { AppHeader } from "../components/layout/app-header";
 import { AppSidebar } from "../components/layout/app-sidebar";
+import { PaymentsGate } from "../components/payments/payments-gate";
 import { PaymentsProvider } from "../components/payments/payments-provider";
 import { SidebarProvider } from "../components/ui/sidebar";
 import { Toaster } from "../components/ui/sonner";
+import { lovable } from "../integrations/lovable-client";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { getClientSessionFn } from "../lib/session.functions";
 
 function NotFoundComponent() {
   return (
@@ -78,7 +82,20 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+// A failed session read must not take down every page: it falls back to signed out.
+async function loadSession() {
+  try {
+    return await getClientSessionFn();
+  } catch (error) {
+    console.error("Failed to load the session", error);
+    return null;
+  }
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // The page carries the signed-in user's identity, so shared caches must not keep it.
+  headers: () => ({ "Cache-Control": "private, no-store" }),
+  beforeLoad: async () => ({ session: await loadSession() }),
   head: () => ({
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
@@ -128,11 +145,12 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, session } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <AuthSessionProvider client={lovable.auth} session={session}>
       <PaymentsProvider>
         <SidebarProvider>
           <div className="flex min-h-screen w-full bg-background">
@@ -141,7 +159,9 @@ function RootComponent() {
               <AppHeader />
               <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
                 <div className="mx-auto w-full max-w-7xl">
-                  <Outlet />
+                  <PaymentsGate>
+                    <Outlet />
+                  </PaymentsGate>
                 </div>
               </main>
             </div>
@@ -149,6 +169,7 @@ function RootComponent() {
         </SidebarProvider>
         <Toaster position="bottom-right" />
       </PaymentsProvider>
+      </AuthSessionProvider>
     </QueryClientProvider>
   );
 }

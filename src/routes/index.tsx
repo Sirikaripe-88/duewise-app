@@ -28,9 +28,9 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
-  const { payments, activity } = usePayments();
-  const next30 = upcomingWithin(payments, 30);
-  const next7 = upcomingWithin(payments, 7);
+  const { payments, activity, today } = usePayments();
+  const next30 = upcomingWithin(payments, 30, today);
+  const next7 = upcomingWithin(payments, 7, today);
   const recurring = payments.filter((payment) => payment.frequency !== "one-time");
   const subscriptions = sortByDueDate(payments.filter((payment) => payment.category === "subscription"));
 

@@ -1,0 +1,74 @@
+import type { Database } from "@/integrations/supabase/types";
+
+import { CATEGORIES, FREQUENCIES, type Activity, type Frequency, type Payment, type PaymentCategory } from "./payments";
+
+type Tables = Database["public"]["Tables"];
+export type PaymentRow = Tables["payments"]["Row"];
+export type PaymentInsert = Tables["payments"]["Insert"];
+export type ActivityRow = Tables["payment_activity"]["Row"];
+
+/** What the add-payment form collects; everything else is filled in when saving. */
+export type NewPayment = Omit<Payment, "id" | "provider" | "autopay">;
+
+/** Shown where a saved payment has no provider. */
+export const NO_PROVIDER_LABEL = "Added manually";
+
+function toCategory(value: string): PaymentCategory {
+  const match = CATEGORIES.find((category) => category === value);
+  if (!match) throw new Error(`Unknown payment category "${value}"`);
+  return match;
+}
+
+function toFrequency(value: string): Frequency {
+  const match = FREQUENCIES.find((frequency) => frequency === value);
+  if (!match) throw new Error(`Unknown payment frequency "${value}"`);
+  return match;
+}
+
+export function paymentFromRow(row: PaymentRow): Payment {
+  const payment: Payment = {
+    id: row.id,
+    name: row.name,
+    provider: row.provider?.trim() || NO_PROVIDER_LABEL,
+    category: toCategory(row.category),
+    amount: Number(row.amount),
+    dueDate: row.due_date,
+    frequency: toFrequency(row.frequency),
+    autopay: row.autopay,
+  };
+  if (row.instalment_paid !== null && row.instalment_total !== null) {
+    payment.instalment = { paid: row.instalment_paid, total: row.instalment_total };
+  }
+  return payment;
+}
+
+export function activityFromRow(row: ActivityRow): Activity {
+  if (row.status !== "paid" && row.status !== "failed") {
+    throw new Error(`Unknown payment status "${row.status}"`);
+  }
+  return {
+    id: row.id,
+    name: row.payment_name,
+    category: toCategory(row.category),
+    amount: Number(row.amount),
+    paidOn: row.paid_on,
+    method: row.method,
+    status: row.status,
+  };
+}
+
+/** The row to save for a new payment, owned by `userId`. Instalment progress is kept only for instalments. */
+export function paymentToInsert(payment: NewPayment, userId: string): PaymentInsert {
+  const isInstalment = payment.category === "instalment";
+  return {
+    user_id: userId,
+    name: payment.name.trim(),
+    category: payment.category,
+    amount: payment.amount,
+    due_date: payment.dueDate,
+    frequency: payment.frequency,
+    autopay: false,
+    instalment_paid: isInstalment ? (payment.instalment?.paid ?? null) : null,
+    instalment_total: isInstalment ? (payment.instalment?.total ?? null) : null,
+  };
+}

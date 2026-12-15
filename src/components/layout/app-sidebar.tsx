@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { CalendarClock, CreditCard, LayoutDashboard, ReceiptText, Repeat } from "lucide-react";
 
 import { usePayments } from "@/components/payments/payments-provider";
@@ -16,8 +16,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
 import { upcomingWithin } from "@/lib/payments";
 
+import { startSignIn, startSignUp } from "./auth-actions";
 import { LogoMark } from "./logo";
 
 export const NAV_ITEMS = [
@@ -30,12 +32,14 @@ export const NAV_ITEMS = [
 
 export function AppSidebar() {
   const { setOpenMobile } = useSidebar();
-  const { payments } = usePayments();
+  const { payments, today, mode } = usePayments();
+  const router = useRouter();
+  const refresh = () => router.invalidate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   function countFor(key: (typeof NAV_ITEMS)[number]["count"]): number | null {
     if (key === null) return null;
-    if (key === "upcoming") return upcomingWithin(payments, 30).length;
+    if (key === "upcoming") return upcomingWithin(payments, 30, today).length;
     return payments.filter((payment) => payment.category === key).length;
   }
 
@@ -72,12 +76,20 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-3 group-data-[collapsible=icon]:hidden">
-        <div className="rounded-xl bg-sidebar-accent p-3 text-xs text-sidebar-accent-foreground">
-          <p className="font-semibold">Demo mode</p>
-          <p className="mt-0.5 opacity-80">You're viewing sample data. Nothing is saved yet.</p>
-        </div>
-      </SidebarFooter>
+      {mode === "demo" ? (
+        <SidebarFooter className="p-3 group-data-[collapsible=icon]:hidden">
+          <div className="rounded-xl bg-sidebar-accent p-3 text-xs text-sidebar-accent-foreground">
+            <p className="font-semibold">Demo mode</p>
+            <p className="mt-0.5 opacity-80">You're viewing sample data. Nothing is saved until you sign in.</p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <Button size="sm" className="h-7 px-2.5 text-xs" onClick={() => startSignIn(refresh)}>Sign in</Button>
+              <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => startSignUp(refresh)}>
+                Create account
+              </Button>
+            </div>
+          </div>
+        </SidebarFooter>
+      ) : null}
     </Sidebar>
   );
 }

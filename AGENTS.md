@@ -39,3 +39,4 @@ use the editor.
 - "Today" comes from `usePayments().today` and is passed to the date helpers: the fixed `DEMO_TODAY` in demo mode, the browser's real date when signed in (set after mount). Never call `new Date()` during render. Why: keeps server and browser renders identical.
 - Components: `src/components/layout` (shell, sidebar, page/section wrappers), `src/components/payments` (shared payment UI, add-payment dialog, provider), `src/components/dashboard` (dashboard-only sections). Subscriptions, Bills and Instalments pages all render `CategoryPage`. Why: keep pages thin and reuse rows and cards.
 - Colours come from tokens in `src/styles.css` (purple primary, success/warning/info with `-soft` pairs); no hard-coded colour classes.
+- User ids in `public` tables are plain UUIDs with no foreign key to `auth.users`; ownership is enforced by RLS (`auth.uid() = user_id`). Why: Lovable Auth users are not rows in `auth.users`, so such a foreign key rejects every insert.

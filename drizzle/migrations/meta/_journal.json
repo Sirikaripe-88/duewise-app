@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797477544488,
+      "tag": "0000_drop_user_id_foreign_keys_to_auth_users",
+      "breakpoints": true
+    }
+  ]
 }

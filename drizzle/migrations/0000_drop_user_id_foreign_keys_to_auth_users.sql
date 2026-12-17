@@ -1,0 +1,2 @@
+ALTER TABLE public.payments DROP CONSTRAINT payments_user_id_fkey;
+ALTER TABLE public.payment_activity DROP CONSTRAINT payment_activity_user_id_fkey;

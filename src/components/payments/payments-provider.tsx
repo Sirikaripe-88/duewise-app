@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { lovable } from "@/integrations/lovable-client";
 import { NO_PROVIDER_LABEL, type NewPayment } from "@/lib/payment-rows";
 import { DEMO_TODAY, type Activity, type Payment } from "@/lib/payments";
-import { fetchActivity, fetchPayments, insertPayment } from "@/lib/payments-data";
+import { deletePayment as deleteSavedPayment, fetchActivity, fetchPayments, insertPayment, updatePayment as updateSavedPayment } from "@/lib/payments-data";
 import { SAMPLE_ACTIVITY, SAMPLE_PAYMENTS } from "@/lib/sample-data";
 
 export type { NewPayment };
@@ -22,6 +22,10 @@ interface PaymentsContextValue {
   activity: Activity[];
   /** Rejects when the payment could not be saved. */
   addPayment: (payment: NewPayment) => Promise<void>;
+  /** Rejects when the changes could not be saved. */
+  updatePayment: (id: string, payment: NewPayment) => Promise<void>;
+  /** Rejects when the payment could not be deleted. */
+  deletePayment: (id: string) => Promise<void>;
 }
 
 const PaymentsContext = createContext<PaymentsContextValue | null>(null);
@@ -42,6 +46,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const [demoPayments, setDemoPayments] = useState<Payment[]>(SAMPLE_PAYMENTS);
+  const demoAdded = useRef(0);
   // The real date is only known in the browser, so it is read after the first render.
   const [realToday, setRealToday] = useState<string | null>(null);
   useEffect(() => setRealToday(format(new Date(), "yyyy-MM-dd")), []);
@@ -60,15 +65,45 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const addPayment = useCallback(
     async (payment: NewPayment) => {
       if (userId === null) {
-        setDemoPayments((current) => [
-          ...current,
-          { ...payment, id: `demo-${current.length + 1}`, provider: NO_PROVIDER_LABEL, autopay: false },
-        ]);
+        demoAdded.current += 1;
+        const id = `demo-added-${demoAdded.current}`;
+        setDemoPayments((current) => [...current, { ...payment, id, provider: NO_PROVIDER_LABEL, autopay: false }]);
         return;
       }
       const saved = await insertPayment(payment, userId);
       queryClient.setQueryData<Payment[]>(paymentsKey(userId), (current) => [...(current ?? []), saved]);
       void queryClient.invalidateQueries({ queryKey: paymentsKey(userId) });
+    },
+    [userId, queryClient],
+  );
+
+  const updatePayment = useCallback(
+    async (id: string, payment: NewPayment) => {
+      if (userId === null) {
+        setDemoPayments((current) =>
+          current.map((item) => (item.id === id ? { ...payment, id, provider: item.provider, autopay: item.autopay } : item)),
+        );
+        return;
+      }
+      const saved = await updateSavedPayment(id, payment, userId);
+      queryClient.setQueryData<Payment[]>(paymentsKey(userId), (current) =>
+        (current ?? []).map((item) => (item.id === id ? saved : item)),
+      );
+      void queryClient.invalidateQueries({ queryKey: paymentsKey(userId) });
+    },
+    [userId, queryClient],
+  );
+
+  const deletePayment = useCallback(
+    async (id: string) => {
+      if (userId === null) {
+        setDemoPayments((current) => current.filter((item) => item.id !== id));
+        return;
+      }
+      await deleteSavedPayment(id, userId);
+      queryClient.setQueryData<Payment[]>(paymentsKey(userId), (current) => (current ?? []).filter((item) => item.id !== id));
+      void queryClient.invalidateQueries({ queryKey: paymentsKey(userId) });
+      void queryClient.invalidateQueries({ queryKey: activityKey(userId) });
     },
     [userId, queryClient],
   );
@@ -91,6 +126,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         payments: demoPayments,
         activity: SAMPLE_ACTIVITY,
         addPayment,
+        updatePayment,
+        deletePayment,
       };
     }
     const failure = paymentsQuery.error ?? activityQuery.error;
@@ -104,8 +141,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       payments: paymentsQuery.data ?? NO_PAYMENTS,
       activity: activityQuery.data ?? NO_ACTIVITY,
       addPayment,
+      updatePayment,
+      deletePayment,
     };
-  }, [userId, demoPayments, realToday, paymentsQuery.data, paymentsQuery.error, activityQuery.data, activityQuery.error, addPayment, retry]);
+  }, [userId, demoPayments, realToday, paymentsQuery.data, paymentsQuery.error, activityQuery.data, activityQuery.error, addPayment, updatePayment, deletePayment, retry]);
 
   return <PaymentsContext.Provider value={value}>{children}</PaymentsContext.Provider>;
 }

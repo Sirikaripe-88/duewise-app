@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activityFromRow, paymentFromRow, paymentToInsert, type ActivityRow, type PaymentRow } from "@/lib/payment-rows";
+import { activityFromRow, paymentFromRow, paymentToInsert, paymentToUpdate, type ActivityRow, type PaymentRow } from "@/lib/payment-rows";
 
 const row: PaymentRow = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -70,5 +70,21 @@ describe("saving a new payment", () => {
     const base = { name: "Phone", amount: 5000, dueDate: "2026-12-20", frequency: "monthly", instalment: { paid: 2, total: 12 } } as const;
     expect(paymentToInsert({ ...base, category: "instalment" }, "u")).toMatchObject({ instalment_paid: 2, instalment_total: 12 });
     expect(paymentToInsert({ ...base, category: "bill" }, "u")).toMatchObject({ instalment_paid: null, instalment_total: null });
+  });
+});
+
+describe("editing a payment", () => {
+  const edited = { name: " Phone EMI ", amount: 5200, dueDate: "2027-01-20", frequency: "monthly", instalment: { paid: 3, total: 12 } } as const;
+
+  it("changes only the form's fields, never the owner, provider or autopay", () => {
+    const update = paymentToUpdate({ ...edited, category: "instalment" });
+    expect(update).toEqual({
+      name: "Phone EMI", category: "instalment", amount: 5200, due_date: "2027-01-20", frequency: "monthly",
+      instalment_paid: 3, instalment_total: 12,
+    });
+  });
+
+  it("clears instalment progress when an instalment becomes a bill", () => {
+    expect(paymentToUpdate({ ...edited, category: "bill" })).toMatchObject({ instalment_paid: null, instalment_total: null });
   });
 });

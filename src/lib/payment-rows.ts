@@ -5,6 +5,7 @@ import { CATEGORIES, FREQUENCIES, type Activity, type Frequency, type Payment, t
 type Tables = Database["public"]["Tables"];
 export type PaymentRow = Tables["payments"]["Row"];
 export type PaymentInsert = Tables["payments"]["Insert"];
+export type PaymentUpdate = Tables["payments"]["Update"];
 export type ActivityRow = Tables["payment_activity"]["Row"];
 
 /** What the add-payment form collects; everything else is filled in when saving. */
@@ -59,15 +60,25 @@ export function activityFromRow(row: ActivityRow): Activity {
 
 /** The row to save for a new payment, owned by `userId`. Instalment progress is kept only for instalments. */
 export function paymentToInsert(payment: NewPayment, userId: string): PaymentInsert {
+  return { user_id: userId, ...formColumns(payment), autopay: false };
+}
+
+/**
+ * The columns to change when a payment is edited. The owner, provider and autopay are left as saved,
+ * and instalment progress is cleared when the payment is no longer an instalment.
+ */
+export function paymentToUpdate(payment: NewPayment): PaymentUpdate {
+  return formColumns(payment);
+}
+
+function formColumns(payment: NewPayment) {
   const isInstalment = payment.category === "instalment";
   return {
-    user_id: userId,
     name: payment.name.trim(),
     category: payment.category,
     amount: payment.amount,
     due_date: payment.dueDate,
     frequency: payment.frequency,
-    autopay: false,
     instalment_paid: isInstalment ? (payment.instalment?.paid ?? null) : null,
     instalment_total: isInstalment ? (payment.instalment?.total ?? null) : null,
   };

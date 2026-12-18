@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-import { activityFromRow, paymentFromRow, paymentToInsert, type NewPayment, type PaymentRow } from "./payment-rows";
+import { activityFromRow, paymentFromRow, paymentToInsert, paymentToUpdate, type NewPayment, type PaymentRow } from "./payment-rows";
 import type { Activity, Payment } from "./payments";
 
 const PAGE_SIZE = 1000;
@@ -45,4 +45,25 @@ export async function insertPayment(payment: NewPayment, userId: string): Promis
     .single();
   if (error) throw new Error(error.message);
   return paymentFromRow(data);
+}
+
+/** Saves changes to one of `userId`'s payments. Fails when the payment is not theirs or no longer exists. */
+export async function updatePayment(id: string, payment: NewPayment, userId: string): Promise<Payment> {
+  const { data, error } = await supabase
+    .from("payments")
+    .update(paymentToUpdate(payment))
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("This payment no longer exists.");
+  return paymentFromRow(data);
+}
+
+/** Deletes one of `userId`'s payments. Fails when nothing was removed. */
+export async function deletePayment(id: string, userId: string): Promise<void> {
+  const { data, error } = await supabase.from("payments").delete().eq("id", id).eq("user_id", userId).select("id");
+  if (error) throw new Error(error.message);
+  if (data.length === 0) throw new Error("This payment no longer exists.");
 }

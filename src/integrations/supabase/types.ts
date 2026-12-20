@@ -76,6 +76,7 @@ export type Database = {
           name: string
           notes: string | null
           provider: string | null
+          status: string
           updated_at: string
           user_id: string
         }
@@ -93,6 +94,7 @@ export type Database = {
           name: string
           notes?: string | null
           provider?: string | null
+          status?: string
           updated_at?: string
           user_id: string
         }
@@ -109,6 +111,7 @@ export type Database = {
           name?: string
           notes?: string | null
           provider?: string | null
+          status?: string
           updated_at?: string
           user_id?: string
         }
@@ -119,7 +122,37 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      mark_payment_paid: {
+        Args: {
+          p_expected_due_date: string
+          p_method: string
+          p_paid_on: string
+          p_payment_id: string
+        }
+        Returns: {
+          amount: number
+          autopay: boolean
+          category: string
+          created_at: string
+          due_date: string
+          frequency: string
+          id: string
+          instalment_paid: number | null
+          instalment_total: number | null
+          name: string
+          notes: string | null
+          provider: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       [_ in never]: never

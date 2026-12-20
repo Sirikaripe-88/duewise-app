@@ -15,6 +15,7 @@ const row: PaymentRow = {
   instalment_paid: 18,
   instalment_total: 60,
   notes: null,
+  status: "active",
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
 };
@@ -30,6 +31,7 @@ describe("database rows to app shapes", () => {
       dueDate: "2026-12-15",
       frequency: "monthly",
       autopay: true,
+      status: "active",
       instalment: { paid: 18, total: 60 },
     });
   });
@@ -48,6 +50,11 @@ describe("database rows to app shapes", () => {
     expect(activityFromRow(activity)).toEqual({
       id: "a", name: "Piped Gas", category: "bill", amount: 742, paidOn: "2026-12-12", method: "UPI", status: "paid",
     });
+  });
+
+  it("maps a completed payment and refuses an unknown status", () => {
+    expect(paymentFromRow({ ...row, status: "completed" }).status).toBe("completed");
+    expect(() => paymentFromRow({ ...row, status: "cancelled" })).toThrow();
   });
 
   it("refuses a row with a category the app does not know", () => {

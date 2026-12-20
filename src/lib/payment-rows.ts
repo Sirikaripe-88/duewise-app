@@ -1,6 +1,6 @@
 import type { Database } from "@/integrations/supabase/types";
 
-import { CATEGORIES, FREQUENCIES, type Activity, type Frequency, type Payment, type PaymentCategory } from "./payments";
+import { CATEGORIES, FREQUENCIES, PAYMENT_STATUSES, type Activity, type Frequency, type Payment, type PaymentCategory, type PaymentStatus } from "./payments";
 
 type Tables = Database["public"]["Tables"];
 export type PaymentRow = Tables["payments"]["Row"];
@@ -9,7 +9,7 @@ export type PaymentUpdate = Tables["payments"]["Update"];
 export type ActivityRow = Tables["payment_activity"]["Row"];
 
 /** What the add-payment form collects; everything else is filled in when saving. */
-export type NewPayment = Omit<Payment, "id" | "provider" | "autopay">;
+export type NewPayment = Omit<Payment, "id" | "provider" | "autopay" | "status">;
 
 /** Shown where a saved payment has no provider. */
 export const NO_PROVIDER_LABEL = "Added manually";
@@ -26,6 +26,12 @@ function toFrequency(value: string): Frequency {
   return match;
 }
 
+function toStatus(value: string): PaymentStatus {
+  const match = PAYMENT_STATUSES.find((status) => status === value);
+  if (!match) throw new Error(`Unknown payment status "${value}"`);
+  return match;
+}
+
 export function paymentFromRow(row: PaymentRow): Payment {
   const payment: Payment = {
     id: row.id,
@@ -36,6 +42,7 @@ export function paymentFromRow(row: PaymentRow): Payment {
     dueDate: row.due_date,
     frequency: toFrequency(row.frequency),
     autopay: row.autopay,
+    status: toStatus(row.status),
   };
   if (row.instalment_paid !== null && row.instalment_total !== null) {
     payment.instalment = { paid: row.instalment_paid, total: row.instalment_total };
@@ -64,7 +71,7 @@ export function paymentToInsert(payment: NewPayment, userId: string): PaymentIns
 }
 
 /**
- * The columns to change when a payment is edited. The owner, provider and autopay are left as saved,
+ * The columns to change when a payment is edited. The owner, provider, autopay and status are left as saved,
  * and instalment progress is cleared when the payment is no longer an instalment.
  */
 export function paymentToUpdate(payment: NewPayment): PaymentUpdate {

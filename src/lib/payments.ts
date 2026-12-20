@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { addMonths, addWeeks, addYears, differenceInCalendarDays, format, parseISO } from "date-fns";
 
 // Sample data is anchored to a fixed day so the server and the browser always
 // render the same "due in N days" labels. Swap for the real date once data is live.
@@ -12,6 +12,13 @@ export type PaymentCategory = (typeof CATEGORIES)[number];
 export const FREQUENCIES = ["weekly", "monthly", "quarterly", "yearly", "one-time"] as const;
 export type Frequency = (typeof FREQUENCIES)[number];
 
+export const PAYMENT_STATUSES = ["active", "completed"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/** How a payment was made, as reported by the user. */
+export const PAYMENT_METHODS = ["UPI", "Cash", "Credit card", "Debit card", "Bank transfer", "Auto-debit", "Other"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
 export interface Payment {
   id: string;
   name: string;
@@ -22,6 +29,8 @@ export interface Payment {
   dueDate: string;
   frequency: Frequency;
   autopay: boolean;
+  /** "completed" once a one-time payment or the last instalment is recorded as paid. */
+  status: PaymentStatus;
   instalment?: { paid: number; total: number };
 }
 
@@ -121,4 +130,46 @@ export function sortByDueDate(payments: Payment[]): Payment[] {
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).slice(0, 2);
   return words.map((word) => word.charAt(0).toUpperCase()).join("");
+}
+
+/** The due date one billing cycle after `dueDate`, or null for a one-time payment. */
+export function nextDueDate(dueDate: string, frequency: Frequency): string | null {
+  const date = parseISO(dueDate);
+  switch (frequency) {
+    case "weekly":
+      return format(addWeeks(date, 1), "yyyy-MM-dd");
+    case "monthly":
+      return format(addMonths(date, 1), "yyyy-MM-dd");
+    case "quarterly":
+      return format(addMonths(date, 3), "yyyy-MM-dd");
+    case "yearly":
+      return format(addYears(date, 1), "yyyy-MM-dd");
+    case "one-time":
+      return null;
+  }
+}
+
+/** Whether the current occurrence can still be recorded as paid. */
+export function canMarkPaid(payment: Payment): boolean {
+  if (payment.status !== "active") return false;
+  return !payment.instalment || payment.instalment.paid < payment.instalment.total;
+}
+
+/**
+ * The payment after its current occurrence is recorded as paid: one more instalment counted (never past
+ * the total), then either completed (one-time, or the last instalment) or moved to its next due date.
+ * Mirrors the database's mark_payment_paid function.
+ */
+export function afterMarkedPaid(payment: Payment): Payment {
+  if (!canMarkPaid(payment)) return payment;
+  const next: Payment = { ...payment };
+  let completed = payment.frequency === "one-time";
+  if (payment.instalment) {
+    const paid = Math.min(payment.instalment.paid + 1, payment.instalment.total);
+    next.instalment = { paid, total: payment.instalment.total };
+    if (paid >= payment.instalment.total) completed = true;
+  }
+  if (completed) next.status = "completed";
+  else next.dueDate = nextDueDate(payment.dueDate, payment.frequency) ?? payment.dueDate;
+  return next;
 }

@@ -1,4 +1,4 @@
-import { MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { CircleCheck, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +22,7 @@ import { Progress } from "@/components/ui/progress";
 import {
   CATEGORY_LABEL,
   FREQUENCY_LABEL,
+  canMarkPaid,
   daysUntil,
   dueLabel,
   formatCurrency,
@@ -31,13 +32,15 @@ import {
 import { cn } from "@/lib/utils";
 
 import { EditPaymentDialog } from "./add-payment-dialog";
+import { MarkPaidDialog } from "./mark-paid-dialog";
 import { PaymentAvatar } from "./payment-avatar";
 import { usePayments } from "./payments-provider";
 
 export function PaymentRow({ payment, showCategory = false }: { payment: Payment; showCategory?: boolean }) {
   const { today } = usePayments();
   const days = daysUntil(payment.dueDate, today);
-  const urgent = days <= 3;
+  const completed = payment.status === "completed";
+  const urgent = !completed && days <= 3;
   const details = [
     showCategory ? CATEGORY_LABEL[payment.category] : payment.provider,
     FREQUENCY_LABEL[payment.frequency],
@@ -66,14 +69,14 @@ export function PaymentRow({ payment, showCategory = false }: { payment: Payment
       <div className="shrink-0 text-right">
         <p className="text-sm font-semibold text-foreground">{formatCurrency(payment.amount)}</p>
         <p className="text-xs text-muted-foreground">
-          {formatDate(payment.dueDate)}
+          {completed ? null : formatDate(payment.dueDate)}
           <span
             className={cn(
               "ml-1.5 inline-block rounded-full px-1.5 py-0.5 text-[11px] font-medium",
-              urgent ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground",
+              completed ? "bg-success-soft text-success" : urgent ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground",
             )}
           >
-            {dueLabel(payment.dueDate, today)}
+            {completed ? "Completed" : dueLabel(payment.dueDate, today)}
           </span>
         </p>
       </div>
@@ -86,6 +89,7 @@ export function PaymentRow({ payment, showCategory = false }: { payment: Payment
 function PaymentActions({ payment }: { payment: Payment }) {
   const { deletePayment, mode } = usePayments();
   const [editing, setEditing] = useState(false);
+  const [markingPaid, setMarkingPaid] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -113,6 +117,11 @@ function PaymentActions({ payment }: { payment: Payment }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {canMarkPaid(payment) ? (
+            <DropdownMenuItem onSelect={() => setMarkingPaid(true)}>
+              <CircleCheck />Mark as paid
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onSelect={() => setEditing(true)}>
             <Pencil />Edit
           </DropdownMenuItem>
@@ -122,6 +131,7 @@ function PaymentActions({ payment }: { payment: Payment }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <MarkPaidDialog payment={payment} open={markingPaid} onOpenChange={setMarkingPaid} />
       <EditPaymentDialog payment={payment} open={editing} onOpenChange={setEditing} />
 
       <AlertDialog open={confirming} onOpenChange={(next) => (deleting ? undefined : setConfirming(next))}>
@@ -129,7 +139,7 @@ function PaymentActions({ payment }: { payment: Payment }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {payment.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the {formatCurrency(payment.amount)} {CATEGORY_LABEL[payment.category].toLowerCase()} from your list. It can't be undone.
+              This removes the {formatCurrency(payment.amount)} {CATEGORY_LABEL[payment.category].toLowerCase()} from your list. It can't be undone. This does not record it as paid; payments you already recorded stay in your history.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

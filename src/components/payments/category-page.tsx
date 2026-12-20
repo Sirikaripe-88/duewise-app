@@ -24,8 +24,9 @@ interface CategoryPageProps {
 
 /** Shared page for Subscriptions, Bills and Instalments. */
 export function CategoryPage({ category, title, description, countLabel }: CategoryPageProps) {
-  const { payments, today } = usePayments();
+  const { payments, completedPayments, today } = usePayments();
   const items = sortByDueDate(payments.filter((payment) => payment.category === category));
+  const completed = sortByDueDate(completedPayments.filter((payment) => payment.category === category));
   const next = items[0];
 
   const summary = [
@@ -55,6 +56,12 @@ export function CategoryPage({ category, title, description, countLabel }: Categ
       <SectionCard title={`All ${title.toLowerCase()}`} description="Sorted by the next date they are due">
         <PaymentList payments={items} emptyText={`No ${title.toLowerCase()} yet.`} />
       </SectionCard>
+
+      {completed.length > 0 ? (
+        <SectionCard title="Completed" description="Fully paid, by your own record. No longer counted as upcoming.">
+          <PaymentList payments={completed} emptyText="" />
+        </SectionCard>
+      ) : null}
     </div>
   );
 }

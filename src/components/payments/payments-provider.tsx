@@ -4,8 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { lovable } from "@/integrations/lovable-client";
 import { NO_PROVIDER_LABEL, type NewPayment } from "@/lib/payment-rows";
-import { DEMO_TODAY, type Activity, type Payment } from "@/lib/payments";
-import { deletePayment as deleteSavedPayment, fetchActivity, fetchPayments, insertPayment, updatePayment as updateSavedPayment } from "@/lib/payments-data";
+import { DEMO_TODAY, afterMarkedPaid, type Activity, type Payment, type PaymentMethod } from "@/lib/payments";
+import { deletePayment as deleteSavedPayment, fetchActivity, fetchPayments, insertPayment, markPaymentPaid, updatePayment as updateSavedPayment } from "@/lib/payments-data";
 import { SAMPLE_ACTIVITY, SAMPLE_PAYMENTS } from "@/lib/sample-data";
 
 export type { NewPayment };
@@ -18,12 +18,20 @@ interface PaymentsContextValue {
   retry: () => void;
   /** yyyy-MM-dd. The fixed demo day when signed out, the real date when signed in. */
   today: string;
+  /** Active payments only: what is still owed. */
   payments: Payment[];
+  /** One-time payments and instalment plans that have been fully recorded as paid. */
+  completedPayments: Payment[];
   activity: Activity[];
   /** Rejects when the payment could not be saved. */
   addPayment: (payment: NewPayment) => Promise<void>;
   /** Rejects when the changes could not be saved. */
   updatePayment: (id: string, payment: NewPayment) => Promise<void>;
+  /**
+   * Records the user's own report that the current occurrence was paid. Rejects with a message
+   * that can be shown when nothing was recorded.
+   */
+  markPaid: (payment: Payment, paidOn: string, method: PaymentMethod) => Promise<Payment>;
   /** Rejects when the payment could not be deleted. */
   deletePayment: (id: string) => Promise<void>;
 }
@@ -32,6 +40,9 @@ const PaymentsContext = createContext<PaymentsContextValue | null>(null);
 
 const NO_PAYMENTS: Payment[] = [];
 const NO_ACTIVITY: Activity[] = [];
+
+const isActive = (payment: Payment) => payment.status === "active";
+const isCompleted = (payment: Payment) => payment.status === "completed";
 
 const paymentsKey = (userId: string) => ["payments", userId] as const;
 const activityKey = (userId: string) => ["payment-activity", userId] as const;
@@ -46,6 +57,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const [demoPayments, setDemoPayments] = useState<Payment[]>(SAMPLE_PAYMENTS);
+  const [demoActivity, setDemoActivity] = useState<Activity[]>(SAMPLE_ACTIVITY);
   const demoAdded = useRef(0);
   // The real date is only known in the browser, so it is read after the first render.
   const [realToday, setRealToday] = useState<string | null>(null);
@@ -67,7 +79,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       if (userId === null) {
         demoAdded.current += 1;
         const id = `demo-added-${demoAdded.current}`;
-        setDemoPayments((current) => [...current, { ...payment, id, provider: NO_PROVIDER_LABEL, autopay: false }]);
+        setDemoPayments((current) => [...current, { ...payment, id, provider: NO_PROVIDER_LABEL, autopay: false, status: "active" }]);
         return;
       }
       const saved = await insertPayment(payment, userId);
@@ -81,7 +93,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     async (id: string, payment: NewPayment) => {
       if (userId === null) {
         setDemoPayments((current) =>
-          current.map((item) => (item.id === id ? { ...payment, id, provider: item.provider, autopay: item.autopay } : item)),
+          current.map((item) => (item.id === id ? { ...payment, id, provider: item.provider, autopay: item.autopay, status: item.status } : item)),
         );
         return;
       }
@@ -90,6 +102,39 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         (current ?? []).map((item) => (item.id === id ? saved : item)),
       );
       void queryClient.invalidateQueries({ queryKey: paymentsKey(userId) });
+    },
+    [userId, queryClient],
+  );
+
+  const markPaid = useCallback(
+    async (payment: Payment, paidOn: string, method: PaymentMethod) => {
+      if (userId === null) {
+        const updated = afterMarkedPaid(payment);
+        demoAdded.current += 1;
+        const entry: Activity = {
+          id: `demo-activity-${demoAdded.current}`,
+          name: payment.name,
+          category: payment.category,
+          amount: payment.amount,
+          paidOn,
+          method,
+          status: "paid",
+        };
+        setDemoPayments((current) => current.map((item) => (item.id === payment.id ? updated : item)));
+        setDemoActivity((current) => [entry, ...current].sort((a, b) => b.paidOn.localeCompare(a.paidOn)));
+        return updated;
+      }
+      try {
+        const saved = await markPaymentPaid(payment, paidOn, method);
+        queryClient.setQueryData<Payment[]>(paymentsKey(userId), (current) =>
+          (current ?? []).map((item) => (item.id === saved.id ? saved : item)),
+        );
+        return saved;
+      } finally {
+        // Also after a failure: the payment may have changed elsewhere, so show what is saved.
+        void queryClient.invalidateQueries({ queryKey: paymentsKey(userId) });
+        void queryClient.invalidateQueries({ queryKey: activityKey(userId) });
+      }
     },
     [userId, queryClient],
   );
@@ -123,14 +168,17 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         errorMessage: null,
         retry,
         today: DEMO_TODAY,
-        payments: demoPayments,
-        activity: SAMPLE_ACTIVITY,
+        payments: demoPayments.filter(isActive),
+        completedPayments: demoPayments.filter(isCompleted),
+        activity: demoActivity,
         addPayment,
         updatePayment,
+        markPaid,
         deletePayment,
       };
     }
     const failure = paymentsQuery.error ?? activityQuery.error;
+    const saved = paymentsQuery.data ?? NO_PAYMENTS;
     const loaded = paymentsQuery.data !== undefined && activityQuery.data !== undefined && realToday !== null;
     return {
       mode: "account",
@@ -138,13 +186,15 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       errorMessage: failure ? failure.message : null,
       retry,
       today: realToday ?? DEMO_TODAY,
-      payments: paymentsQuery.data ?? NO_PAYMENTS,
+      payments: saved.filter(isActive),
+      completedPayments: saved.filter(isCompleted),
       activity: activityQuery.data ?? NO_ACTIVITY,
       addPayment,
       updatePayment,
+      markPaid,
       deletePayment,
     };
-  }, [userId, demoPayments, realToday, paymentsQuery.data, paymentsQuery.error, activityQuery.data, activityQuery.error, addPayment, updatePayment, deletePayment, retry]);
+  }, [userId, demoPayments, demoActivity, realToday, paymentsQuery.data, paymentsQuery.error, activityQuery.data, activityQuery.error, addPayment, updatePayment, markPaid, deletePayment, retry]);
 
   return <PaymentsContext.Provider value={value}>{children}</PaymentsContext.Provider>;
 }

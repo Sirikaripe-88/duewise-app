@@ -54,10 +54,13 @@ function MarkPaidForm({ payment, saving, onSavingChange, onClose }: { payment: P
   const [paidOn, setPaidOn] = useState(today);
   const [method, setMethod] = useState<PaymentMethod>(payment.autopay ? "Auto-debit" : "UPI");
   const [error, setError] = useState<string | null>(null);
+  // Set once the payment is recorded: the form stays locked while the dialog closes.
+  const [recorded, setRecorded] = useState(false);
+  const locked = saving || recorded;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (locked) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return setError("Choose the date you paid.");
     if (paidOn > today) return setError("The paid date can't be in the future.");
 
@@ -66,12 +69,14 @@ function MarkPaidForm({ payment, saving, onSavingChange, onClose }: { payment: P
     let updated: Payment;
     try {
       updated = await markPaid(payment, paidOn, method);
+      setRecorded(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We couldn't record this payment. Nothing was changed — please try again.");
       return;
     } finally {
       onSavingChange(false);
     }
+    onClose();
     const summary =
       updated.status === "completed"
         ? `${formatCurrency(payment.amount)} · Completed`
@@ -79,7 +84,6 @@ function MarkPaidForm({ payment, saving, onSavingChange, onClose }: { payment: P
     toast.success(`${payment.name} marked as paid`, {
       description: mode === "demo" ? `${summary} · Demo only, not saved` : summary,
     });
-    onClose();
   }
 
   return (
@@ -108,8 +112,8 @@ function MarkPaidForm({ payment, saving, onSavingChange, onClose }: { payment: P
       </p>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={saving}>{saving ? "Recording…" : "Mark as paid"}</Button>
+        <Button type="button" variant="ghost" disabled={locked} onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={locked}>{saving ? "Recording…" : "Mark as paid"}</Button>
       </DialogFooter>
     </form>
   );

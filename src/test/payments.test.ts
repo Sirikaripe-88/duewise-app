@@ -50,6 +50,17 @@ describe("marking a payment as paid", () => {
     expect(nextDueDate("2026-12-15", "one-time")).toBeNull();
   });
 
+  // The same values the database's mark_payment_paid function produces for these dates.
+  it("keeps to the last day of a shorter month instead of rolling into the next one", () => {
+    expect(nextDueDate("2027-01-31", "monthly")).toBe("2027-02-28");
+    expect(nextDueDate("2028-01-31", "monthly")).toBe("2028-02-29");
+    expect(nextDueDate("2027-03-31", "monthly")).toBe("2027-04-30");
+    expect(nextDueDate("2027-12-31", "monthly")).toBe("2028-01-31");
+    expect(nextDueDate("2027-11-30", "quarterly")).toBe("2028-02-29");
+    expect(nextDueDate("2027-08-31", "quarterly")).toBe("2027-11-30");
+    expect(nextDueDate("2028-02-29", "yearly")).toBe("2029-02-28");
+  });
+
   it("keeps a recurring bill active and due next cycle", () => {
     expect(afterMarkedPaid(payment("rent", "2026-12-01"))).toMatchObject({ status: "active", dueDate: "2027-01-01" });
   });

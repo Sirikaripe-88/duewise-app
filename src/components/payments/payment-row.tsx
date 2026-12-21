@@ -90,6 +90,8 @@ function PaymentActions({ payment }: { payment: Payment }) {
   const { deletePayment, mode } = usePayments();
   const [editing, setEditing] = useState(false);
   const [markingPaid, setMarkingPaid] = useState(false);
+  // The occurrence the dialog was opened for. Kept while the dialog closes, so it never shows the next one.
+  const [paying, setPaying] = useState<Payment | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -118,7 +120,12 @@ function PaymentActions({ payment }: { payment: Payment }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {canMarkPaid(payment) ? (
-            <DropdownMenuItem onSelect={() => setMarkingPaid(true)}>
+            <DropdownMenuItem
+              onSelect={() => {
+                setPaying(payment);
+                setMarkingPaid(true);
+              }}
+            >
               <CircleCheck />Mark as paid
             </DropdownMenuItem>
           ) : null}
@@ -131,7 +138,7 @@ function PaymentActions({ payment }: { payment: Payment }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <MarkPaidDialog payment={payment} open={markingPaid} onOpenChange={setMarkingPaid} />
+      {paying ? <MarkPaidDialog payment={paying} open={markingPaid} onOpenChange={setMarkingPaid} /> : null}
       <EditPaymentDialog payment={payment} open={editing} onOpenChange={setEditing} />
 
       <AlertDialog open={confirming} onOpenChange={(next) => (deleting ? undefined : setConfirming(next))}>

@@ -1,90 +1,35 @@
-# DueWise
+# DueWise – Personal Bills & Subscription Manager
 
-Create a web application named DueWise — Personal Bills & Subscription Manager.
+DueWise is a web application designed to help users track recurring bills, subscriptions, instalments, and upcoming payment due dates in one place.
 
-For this first development step, build only the frontend dashboard.
+## 🚀 Live Demo
+https://duewise-app.lovable.app
 
-Technology:
+## ✨ Features
+- Dashboard with payment summaries
+- Subscription tracking
+- Bill management
+- Instalment tracking
+- Upcoming payment overview
+- Mark payments as paid
+- Payment history
+- Edit and delete payment records
+- User authentication
+- Responsive interface
 
-React
+## 🛠️ Built With
+- Lovable
+- React
+- TypeScript
+- Tailwind CSS
+- Supabase
 
-TypeScript
+## 🎯 Project Goal
+To help users stay aware of recurring payments and repayment deadlines, reducing the chances of forgetting important payment dates.
 
-Tailwind CSS
+## 👩‍💻 Project Status
+Developed as a Product Management portfolio project.
 
-Design requirements:
-
-Clean, modern fintech dashboard.
-
-Professional and minimal design.
-
-White background with subtle purple accents.
-
-Responsive layout for desktop and mobile.
-
-Sidebar navigation.
-
-Dashboard sections:
-
-Total upcoming payments.
-
-Monthly recurring commitments.
-
-Upcoming payment dates.
-
-Active subscriptions.
-
-Recent payment activity.
-
-Quick action to add a payment.
-
-Navigation:
-
-Dashboard
-
-Subscriptions
-
-Bills
-
-Instalments
-
-Upcoming Payments
-
-Use realistic sample data for demonstration.
-
-Important:
-
-Do not connect a database yet.
-
-Do not implement authentication yet.
-
-Do not add real payment processing.
-
-Keep the code organized into reusable components.
-
-Make the dashboard visually polished and easy to understand.
-
-Build the initial dashboard and explain the files and components you create.
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://duewise-app.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/a62b05e1-428e-4e52-bf57-257c3048f360).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+## 🔗 Links
+- Live application: https://duewise-app.lovable.app
+- GitHub repository: https://github.com/Sirikaripe-88/duewise-app
